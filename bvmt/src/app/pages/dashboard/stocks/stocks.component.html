@@ -1,0 +1,433 @@
+<app-page-breadcrumb pageTitle="Prévisions" />
+
+<div class="mb-6">
+  <app-database-update-widget />
+</div>
+
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Prévisions de Cours par IA (LSTM)</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      Modèles Deep Learning par action BVMT avec intervalles de confiance (IC bas P10 / IC haut P90).
+    </p>
+  </div>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <!-- Liste déroulante Stock avec Ticker en haut et ISIN en dessous -->
+    <div class="relative min-w-[280px]">
+      <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        Action / Stock
+      </label>
+      
+      <button
+        type="button"
+        (click)="toggleStockDropdown()"
+        class="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-2 text-left shadow-sm transition hover:border-brand-500 focus:border-brand-500 focus:outline-none dark:border-gray-800 dark:bg-gray-900"
+      >
+        @if (selectedStock(); as stock) {
+          <div class="flex flex-col truncate pr-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-gray-900 dark:text-white">{{ stock.code }}</span>
+              <span class="truncate text-xs text-gray-500 dark:text-gray-400">· {{ stock.name }}</span>
+            </div>
+            <span class="font-mono text-[11px] text-gray-400 dark:text-gray-500">{{ stock.id }}</span>
+          </div>
+        } @else {
+          <span class="text-sm text-gray-400">Sélectionner une action...</span>
+        }
+        <svg class="h-4 w-4 shrink-0 text-gray-400 transition" [class.rotate-180]="stockDropdownOpen" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <!-- Dropdown Menu -->
+      @if (stockDropdownOpen) {
+        <div class="absolute left-0 top-full z-50 mt-1.5 w-full rounded-2xl border border-gray-200 bg-white p-2 shadow-xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="mb-2 px-1">
+            <input
+              type="text"
+              [(ngModel)]="stockSearchQuery"
+              (ngModelChange)="filterStocks()"
+              placeholder="Rechercher ticker, nom ou ISIN..."
+              class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-800 outline-none focus:border-brand-500 dark:border-gray-800 dark:bg-gray-800/60 dark:text-white"
+              (click)="$event.stopPropagation()"
+            />
+          </div>
+
+          <div class="max-h-60 overflow-y-auto space-y-1 pr-1">
+            @for (stock of filteredStocksList; track stock.id) {
+              <button
+                type="button"
+                (click)="selectStock(stock)"
+                class="flex w-full flex-col rounded-lg px-3 py-2 text-left transition hover:bg-gray-100 dark:hover:bg-white/5"
+                [class.bg-brand-50]="selectedStockId === stock.id"
+                [class.dark:bg-brand-950/30]="selectedStockId === stock.id"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-gray-900 dark:text-white" [class.text-brand-500]="selectedStockId === stock.id">
+                    {{ stock.code }}
+                  </span>
+                  @if (stock.has_model) {
+                    <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                      Modèle IA
+                    </span>
+                  }
+                </div>
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="truncate text-gray-500 dark:text-gray-400">{{ stock.name }}</span>
+                  <span class="font-mono text-gray-400 dark:text-gray-500">{{ stock.id }}</span>
+                </div>
+              </button>
+            } @empty {
+              <div class="py-3 text-center text-xs text-gray-400">Aucun résultat trouvé</div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Liste déroulante Horizon -->
+    <div class="min-w-[150px]">
+      <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        Horizon
+      </label>
+      <select
+        [(ngModel)]="selectedHorizon"
+        (ngModelChange)="onHorizonChange($event)"
+        class="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-800 shadow-sm outline-none transition hover:border-brand-500 focus:border-brand-500 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+      >
+        @for (opt of horizonOptions; track opt.value) {
+          <option [ngValue]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+</div>
+
+@if (loading) {
+  <div class="flex flex-col items-center justify-center py-24 text-gray-400">
+    <div class="h-10 w-10 animate-spin rounded-full border-4 border-brand-500 border-t-transparent"></div>
+    <p class="mt-4 text-sm">Chargement des données et modèles de prévision...</p>
+  </div>
+} @else if (error && !forecast.length) {
+  <div class="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+    <div class="flex items-center gap-3">
+      <svg class="h-6 w-6 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <div>
+        <h4 class="font-semibold">Prévisions non disponibles</h4>
+        <p class="text-sm text-rose-600 dark:text-rose-400">{{ error }}</p>
+      </div>
+    </div>
+  </div>
+} @else {
+  @if (selectedStock(); as stock) {
+    <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+      <span class="font-bold text-gray-900 dark:text-white">{{ stock.code }}</span>
+      <span>—</span>
+      <span class="font-medium text-gray-700 dark:text-gray-300">{{ stock.name }}</span>
+      <span class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-400">{{ stock.id }}</span>
+      @if (stock.sector_name) {
+        <span class="rounded bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-950/40 dark:text-brand-400">
+          {{ stock.sector_name }}
+        </span>
+      }
+      @if (latestHistoricalClose() > 0) {
+        <span class="ml-auto text-xs text-gray-500">
+          Dernier cours historique : <strong class="text-gray-900 dark:text-white">{{ formatNumber(latestHistoricalClose()) }} TND</strong>
+        </span>
+      }
+    </div>
+
+    <!-- Bannière Fichiers IA utilisés directement depuis api/Models -->
+    <div class="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/80 p-3 text-xs text-gray-600 dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-400">
+      <span class="font-semibold text-gray-800 dark:text-gray-200">Fichiers IA actifs (api/Models/) :</span>
+      <span class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 font-mono text-[11px] font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+        {{ stock.model_file || (stock.code + '_model.keras') }}
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+        ⚖️ {{ stock.scaler_file || (stock.code + '_scaler.pkl') }}
+      </span>
+      @if (stock.forecast_file) {
+        <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+          📊 {{ stock.forecast_file }}
+        </span>
+      }
+      @if (stock.metrics_file) {
+        <span class="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 font-mono text-[11px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+          📈 {{ stock.metrics_file }}
+        </span>
+      }
+    </div>
+  }
+
+  <!-- 4 Cartes Dynamiques -->
+  <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
+    <!-- Card 1 : Premier jour prédit -->
+    <div class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Premier jour prédit</p>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </span>
+      </div>
+      <p class="mt-3 text-2xl font-extrabold text-gray-900 dark:text-white">{{ firstPredictedDate() }}</p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Séance J+1 suivante</p>
+    </div>
+
+    <!-- Card 2 : Prix prédit selon l'horizon -->
+    <div class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          Prix prédit (J+{{ selectedHorizon }})
+        </p>
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold"
+          [ngClass]="directionBadgeClass(horizonPriceDirection())"
+        >
+          @if (horizonPriceDirection() === 'up') {
+            ↑
+          } @else if (horizonPriceDirection() === 'down') {
+            ↓
+          } @else {
+            →
+          }
+        </span>
+      </div>
+      <p class="mt-3 text-2xl font-extrabold" [ngClass]="directionClass(horizonPriceDirection())">
+        {{ formatNumber(horizonPredictedPrice()) }} <span class="text-base font-semibold text-gray-500">TND</span>
+      </p>
+      @if (horizonPredictedDiff(); as diff) {
+        <p class="mt-1 text-xs font-medium" [ngClass]="directionClass(horizonPriceDirection())">
+          {{ directionLabel(horizonPriceDirection()) }} ({{ diff.pct >= 0 ? '+' : '' }}{{ diff.pct.toFixed(2) }}%) vs dernier cours
+        </p>
+      } @else {
+        <p class="mt-1 text-xs text-gray-400">Médiane estimée à l'horizon</p>
+      }
+    </div>
+
+    <!-- Card 3 : DA % du modèle -->
+    <div class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">DA % (Modèle)</p>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+        </span>
+      </div>
+      <p class="mt-3 text-2xl font-extrabold text-brand-500">
+        {{ horizonDa() != null ? horizonDa()!.toFixed(1) + ' %' : '—' }}
+      </p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Précision directionnelle (J+{{ selectedHorizon }})</p>
+    </div>
+
+    <!-- Card 4 : MAPE -->
+    <div class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">MAPE</p>
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+        </span>
+      </div>
+      <p class="mt-3 text-2xl font-extrabold text-amber-500">
+        {{ horizonMape() != null ? horizonMape()!.toFixed(2) + ' %' : '—' }}
+      </p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Erreur absolue moyenne en % (J+{{ selectedHorizon }})</p>
+    </div>
+  </div>
+
+  <!-- Dashboard Graphique Historique + Prévision -->
+  <div class="mb-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-white/[0.03] md:p-6">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white">Évolution Historique &amp; Prévisions IA</h3>
+        <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#465FFF]"></span> Historique
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full" [style.background-color]="horizonPriceDirection() === 'up' ? '#10B981' : horizonPriceDirection() === 'down' ? '#EF4444' : '#F59E0B'"></span> Prévision Médiane ({{ horizonPriceDirection() === 'up' ? 'Hausse' : horizonPriceDirection() === 'down' ? 'Baisse' : 'Neutre' }})
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#34D399]"></span> IC Haut (P90)
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#F87171]"></span> IC Bas (P10)
+          </span>
+        </div>
+      </div>
+
+      <!-- Sélecteur Période Historique -->
+      <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50/80 p-1 dark:border-gray-800 dark:bg-gray-900/60">
+        @for (period of historyPeriods; track period.value) {
+          <button
+            type="button"
+            (click)="onHistoryPeriodChange(period.value)"
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+            [class.bg-white]="historyPeriod === period.value"
+            [class.text-brand-600]="historyPeriod === period.value"
+            [class.shadow-sm]="historyPeriod === period.value"
+            [class.dark:bg-gray-800]="historyPeriod === period.value"
+            [class.dark:text-brand-400]="historyPeriod === period.value"
+            [class.text-gray-500]="historyPeriod !== period.value"
+            [class.hover:text-gray-800]="historyPeriod !== period.value"
+            [class.dark:text-gray-400]="historyPeriod !== period.value"
+            [class.dark:hover:text-white]="historyPeriod !== period.value"
+          >
+            {{ period.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (chartConfig) {
+      <apx-chart
+        [series]="chartConfig.series"
+        [chart]="chartConfig.chart"
+        [colors]="chartConfig.colors"
+        [stroke]="chartConfig.stroke"
+        [markers]="chartConfig.markers"
+        [xaxis]="chartConfig.xaxis"
+        [yaxis]="chartConfig.yaxis"
+        [grid]="chartConfig.grid"
+        [legend]="chartConfig.legend"
+        [tooltip]="chartConfig.tooltip"
+        [annotations]="chartConfig.annotations"
+      ></apx-chart>
+    }
+  </div>
+
+  <!-- Bloc Prévision Détaillée -->
+  <div class="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+      <div>
+        <h3 class="text-base font-bold text-gray-900 dark:text-white">Prévision Détaillée</h3>
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Séances prédites par le modèle LSTM · Horizon sélectionné : {{ selectedHorizon }} jours ({{ filteredForecast().length }} lignes affichées)
+        </p>
+      </div>
+      <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600 dark:bg-brand-950/40 dark:text-brand-400">
+        J+{{ selectedHorizon }}
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="bg-gray-50/75 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:bg-white/[0.02] dark:text-gray-400">
+          <tr>
+            <th class="px-6 py-3.5">Date de séance</th>
+            <th class="px-6 py-3.5">Prix de clôture (Médiane)</th>
+            <th class="px-6 py-3.5">IC Haut (P90)</th>
+            <th class="px-6 py-3.5">IC Bas (P10)</th>
+            <th class="px-6 py-3.5 text-right">Tendance Up / Down</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+          @for (row of forecastRows(); track row.horizon_day) {
+            <tr class="transition hover:bg-gray-50/50 dark:hover:bg-white/[0.02]">
+              <td class="whitespace-nowrap px-6 py-3.5 font-medium text-gray-900 dark:text-white">
+                {{ formatDate(row.target_date) }}
+                <span class="ml-2 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                  J+{{ row.horizon_day }}
+                </span>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-bold" [ngClass]="directionClass(row.direction)">
+                {{ formatNumber(row.predicted_close_median) }} <span class="text-xs font-normal text-gray-400">TND</span>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                {{ formatNumber(row.p90) }} <span class="text-xs font-normal text-emerald-600/70 dark:text-emerald-400/70">TND</span>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-semibold text-rose-600 dark:text-rose-400">
+                {{ formatNumber(row.p10) }} <span class="text-xs font-normal text-rose-600/70 dark:text-rose-400/70">TND</span>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 text-right">
+                <span
+                  class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold"
+                  [ngClass]="directionBadgeClass(row.direction)"
+                >
+                  @if (row.direction === 'up') {
+                    <span>↑</span> +{{ row.direction_pct.toFixed(2) }} %
+                  } @else if (row.direction === 'down') {
+                    <span>↓</span> {{ row.direction_pct.toFixed(2) }} %
+                  } @else {
+                    <span>→</span> 0.00 %
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bloc Métriques du Modèle -->
+  <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+      <div>
+        <h3 class="text-base font-bold text-gray-900 dark:text-white">Métriques de Performance du Modèle (Walk-Forward LSTM)</h3>
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Évaluation pas à pas par horizon de prédiction ({{ metricsRows().length }} lignes affichées selon horizon J+{{ selectedHorizon }})
+        </p>
+      </div>
+      @if (metrics) {
+        <span class="text-xs text-gray-400">
+          {{ metrics.Company }} · {{ metrics.Tag }}
+        </span>
+      }
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="bg-gray-50/75 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:bg-white/[0.02] dark:text-gray-400">
+          <tr>
+            <th class="px-6 py-3.5">Horizon</th>
+            <th class="px-6 py-3.5">MAE</th>
+            <th class="px-6 py-3.5">RMSE</th>
+            <th class="px-6 py-3.5">MAPE (%)</th>
+            <th class="px-6 py-3.5 text-right">DA (%)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+          @for (row of metricsRows(); track row.Horizon_Day) {
+            <tr class="transition hover:bg-gray-50/50 dark:hover:bg-white/[0.02]">
+              <td class="whitespace-nowrap px-6 py-3.5 font-bold text-gray-900 dark:text-white">
+                <span class="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-600 dark:bg-brand-950/40 dark:text-brand-400">
+                  J+{{ row.Horizon_Day }}
+                </span>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-mono text-gray-700 dark:text-gray-300">
+                {{ formatNumber(row.MAE, 4) }}
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-mono text-gray-700 dark:text-gray-300">
+                {{ formatNumber(row.RMSE, 4) }}
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 font-semibold text-amber-600 dark:text-amber-400">
+                {{ row.mape.toFixed(2) }} %
+              </td>
+              <td class="whitespace-nowrap px-6 py-3.5 text-right font-bold" [class.text-emerald-600]="row.DA >= 50" [class.text-gray-700]="row.DA < 50" [class.dark:text-emerald-400]="row.DA >= 50" [class.dark:text-gray-300]="row.DA < 50">
+                {{ row.DA.toFixed(1) }} %
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="px-6 py-6 text-center text-xs text-gray-400">
+                Aucune métrique disponible pour cet horizon.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+

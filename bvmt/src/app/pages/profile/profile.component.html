@@ -1,0 +1,53 @@
+<app-page-breadcrumb pageTitle="Mon Profil" />
+
+<div class="grid grid-cols-12 gap-6">
+  <div class="col-span-12 xl:col-span-8">
+    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+      <h3 class="mb-6 text-lg font-semibold text-gray-800 dark:text-white/90">Paramètres du Compte</h3>
+
+      @if (message) {
+        <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{{ message }}</div>
+      }
+      @if (error) {
+        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{{ error }}</div>
+      }
+
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div>
+          <app-label>Prénom</app-label>
+          <app-input-field [value]="firstName" (valueChange)="firstName = $event + ''" />
+        </div>
+        <div>
+          <app-label>Nom</app-label>
+          <app-input-field [value]="lastName" (valueChange)="lastName = $event + ''" />
+        </div>
+        <div class="md:col-span-2">
+          <app-label>Adresse Email</app-label>
+          <app-input-field type="email" [value]="email" [disabled]="true" />
+        </div>
+        <div class="md:col-span-2">
+          <app-label>Numéro de Téléphone</app-label>
+          <app-input-field [value]="phone" (valueChange)="phone = $event + ''" placeholder="+216 -- --- ---" />
+        </div>
+        <div class="md:col-span-2">
+          <app-label>Nouveau Mot de passe</app-label>
+          <app-input-field type="password" placeholder="Laisser vide pour conserver le mot de passe actuel" [value]="password" (valueChange)="password = $event + ''" />
+        </div>
+      </div>
+
+      <div class="mt-6 flex gap-3">
+        <app-button size="sm" (btnClick)="saveProfile()" [disabled]="saving">
+          {{ saving ? 'Enregistrement...' : 'Enregistrer les modifications' }}
+        </app-button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-span-12 xl:col-span-4">
+    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+      <h3 class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">Session Active</h3>
+      <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">Déconnectez-vous de votre session sur cet appareil en toute sécurité.</p>
+      <app-button className="w-full" size="sm" (btnClick)="logout()">Se déconnecter</app-button>
+    </div>
+  </div>
+</div>

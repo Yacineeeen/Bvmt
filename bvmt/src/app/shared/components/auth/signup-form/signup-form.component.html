@@ -1,0 +1,80 @@
+<div class="w-full max-w-md mx-auto mb-5 sm:pt-10">
+  <a routerLink="/signin"
+    class="inline-flex items-center text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" fill="none" class="size-5 mr-1">
+      <path d="M12.7083 5L7.5 10.2083L12.7083 15.4167" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+        stroke-linejoin="round"></path>
+    </svg>
+    Retour à la connexion
+  </a>
+</div>
+
+<div class="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
+  <div>
+    <div class="mb-5 sm:mb-8">
+      <h1 class="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
+        Créer un compte
+      </h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Inscrivez-vous pour accéder à la plateforme boursière Nasoft BVMT.
+      </p>
+    </div>
+
+    @if (error) {
+      <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+        {{ error }}
+      </div>
+    }
+
+    <form (ngSubmit)="onSignUp()">
+      <div class="space-y-5">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div class="sm:col-span-1">
+            <app-label>Prénom <span class="text-error-500">*</span></app-label>
+            <app-input-field type="text" [value]="fname" (valueChange)="fname = $event + ''" placeholder="Votre prénom" />
+          </div>
+          <div class="sm:col-span-1">
+            <app-label>Nom <span class="text-error-500">*</span></app-label>
+            <app-input-field type="text" [value]="lname" (valueChange)="lname = $event + ''" placeholder="Votre nom" />
+          </div>
+        </div>
+        <div>
+          <app-label>Adresse Email <span class="text-error-500">*</span></app-label>
+          <app-input-field type="email" [value]="email" (valueChange)="email = $event + ''" placeholder="votre.email@exemple.com" />
+        </div>
+        <div>
+          <app-label>Numéro de Téléphone</app-label>
+          <app-input-field type="text" [value]="phone" (valueChange)="phone = $event + ''" placeholder="+216 -- --- ---" />
+        </div>
+        <div>
+          <app-label>Mot de passe <span class="text-error-500">*</span></app-label>
+          <div class="relative">
+            <app-input-field [type]="showPassword ? 'text' : 'password'" placeholder="Entrez un mot de passe sécurisé"
+              [value]="password" (valueChange)="password = $event + ''" />
+            <span (click)="togglePasswordVisibility()" class="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2">
+              @if (showPassword) { 👁 } @else { 👁‍🗨 }
+            </span>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <app-checkbox className="w-5 h-5" [(checked)]="isChecked" />
+          <p class="inline-block font-normal text-xs text-gray-500 dark:text-gray-400">
+            J'accepte les conditions d'utilisation et la politique de confidentialité.
+          </p>
+        </div>
+        <app-button className="w-full" size="sm" (btnClick)="onSignUp()" [disabled]="loading">
+          {{ loading ? 'Création en cours...' : 'S\'inscrire' }}
+        </app-button>
+      </div>
+    </form>
+
+    <div class="mt-5">
+      <p class="text-sm font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
+        Vous avez déjà un compte ?
+        <a routerLink="/signin" class="text-brand-500 hover:text-brand-600 font-semibold dark:text-brand-400">
+          Se connecter
+        </a>
+      </p>
+    </div>
+  </div>
+</div>

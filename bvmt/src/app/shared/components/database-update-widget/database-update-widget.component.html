@@ -1,0 +1,258 @@
+<!-- Weekend Database Update Action Button / Banner -->
+<div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition dark:border-gray-800 dark:bg-gray-900">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    
+    <!-- Info & Status -->
+    <div class="flex items-start gap-3">
+      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-950/40 dark:text-brand-400">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 1 3 3 3h10c2 0 3-1 3-3V7M4 7c0-2 1-3 3-3h10c2 0 3 1 3 3M4 7h16m-5 4h.01M9 11h.01m5 4h.01M9 15h.01" />
+        </svg>
+      </div>
+
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h4 class="font-semibold text-gray-900 dark:text-white">
+            Mise à jour Hebdomadaire du Dataset BVMT
+          </h4>
+          
+          @if (status?.is_weekend) {
+            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <span class="h-1.5 w-1.5 animate-ping rounded-full bg-emerald-500"></span>
+              Week-end : Ouvert ({{ status?.current_day_fr }})
+            </span>
+          } @else {
+            <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              Planifié le week-end (Samedi & Dimanche)
+            </span>
+          }
+        </div>
+
+        <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          Dernière séance enregistrée : <strong class="text-gray-800 dark:text-gray-200">{{ formatDate(status?.latest_seance_date) }}</strong>
+          · Total : <span class="font-mono">{{ formatNumber(status?.total_seances_count) }}</span> séances
+        </p>
+      </div>
+    </div>
+
+    <!-- Action Button -->
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        (click)="openModal()"
+        [disabled]="!status?.is_weekend && !forceOverride"
+        class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition"
+        [class.bg-brand-500]="status?.is_weekend || forceOverride"
+        [class.text-white]="status?.is_weekend || forceOverride"
+        [class.hover:bg-brand-600]="status?.is_weekend || forceOverride"
+        [class.bg-gray-100]="!status?.is_weekend && !forceOverride"
+        [class.text-gray-400]="!status?.is_weekend && !forceOverride"
+        [class.cursor-not-allowed]="!status?.is_weekend && !forceOverride"
+      >
+        @if (status?.is_weekend || forceOverride) {
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Mettre à jour la base de données
+        } @else {
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          Actif Samedi & Dimanche
+        }
+      </button>
+
+      @if (!status?.is_weekend) {
+        <button
+          type="button"
+          (click)="forceOverride = !forceOverride; openModal()"
+          title="Mode développeur : forcer l'exécution"
+          class="rounded-lg p-2 text-xs text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5 dark:hover:text-gray-300"
+        >
+          ⚙️ Forcer
+        </button>
+      }
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal de Mise à jour -->
+@if (modalOpen) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4">
+    <div class="relative w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-900">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-800">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900 dark:text-white">
+            Mise à jour des Séances BVMT
+          </h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Pipeline d'ingestion et de calcul des features techniques
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="closeModal()"
+          [disabled]="updating"
+          class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5 dark:hover:text-gray-300"
+        >
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="py-4 space-y-4">
+        
+        <!-- Info Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-gray-800 dark:bg-white/[0.02]">
+            <span class="block text-[11px] uppercase tracking-wider text-gray-400">Dernière Séance en Base</span>
+            <strong class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ formatDate(status?.latest_seance_date) }}</strong>
+          </div>
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-gray-800 dark:bg-white/[0.02]">
+            <span class="block text-[11px] uppercase tracking-wider text-gray-400">Total Séances Actuelles</span>
+            <strong class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ formatNumber(status?.total_seances_count) }}</strong>
+          </div>
+        </div>
+
+        <!-- Update Mode Selection -->
+        <div>
+          <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Méthode de mise à jour
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              (click)="updateMode = 'auto'"
+              class="flex flex-col items-start rounded-xl border p-3 text-left transition"
+              [class.border-brand-500]="updateMode === 'auto'"
+              [class.bg-brand-50/50]="updateMode === 'auto'"
+              [class.dark:bg-brand-950/20]="updateMode === 'auto'"
+              [class.border-gray-200]="updateMode !== 'auto'"
+              [class.dark:border-gray-800]="updateMode !== 'auto'"
+            >
+              <div class="flex items-center gap-2 font-semibold text-sm text-gray-900 dark:text-white">
+                <span class="text-brand-500">⚡</span> Automatique
+              </div>
+              <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                Lance le pipeline Python pour collecter les cours BVMT et calculer les features.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              (click)="updateMode = 'file'"
+              class="flex flex-col items-start rounded-xl border p-3 text-left transition"
+              [class.border-brand-500]="updateMode === 'file'"
+              [class.bg-brand-50/50]="updateMode === 'file'"
+              [class.dark:bg-brand-950/20]="updateMode === 'file'"
+              [class.border-gray-200]="updateMode !== 'file'"
+              [class.dark:border-gray-800]="updateMode !== 'file'"
+            >
+              <div class="flex items-center gap-2 font-semibold text-sm text-gray-900 dark:text-white">
+                <span class="text-emerald-500">📁</span> Fichier Colab
+              </div>
+              <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                Importer directement <span class="font-mono text-[10px]">bvmt_feature_engineered.xlsx</span>
+              </p>
+            </button>
+          </div>
+        </div>
+
+        <!-- File upload input if file mode -->
+        @if (updateMode === 'file') {
+          <div class="rounded-xl border border-dashed border-gray-300 p-4 text-center dark:border-gray-700">
+            <input
+              type="file"
+              accept=".xlsx,.csv"
+              (change)="onFileSelected($event)"
+              id="fileUpload"
+              class="hidden"
+            />
+            <label for="fileUpload" class="cursor-pointer block">
+              <svg class="mx-auto h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="mt-2 block text-xs font-semibold text-brand-500">
+                {{ selectedFile ? selectedFile.name : 'Choisir bvmt_feature_engineered.xlsx' }}
+              </span>
+              <span class="block text-[11px] text-gray-400">Format Excel (.xlsx) ou CSV (.csv)</span>
+            </label>
+          </div>
+        }
+
+        <!-- Success Result Alert -->
+        @if (result) {
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <div class="flex items-start gap-3">
+              <svg class="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <h5 class="font-semibold text-sm">{{ result.message }}</h5>
+                <ul class="mt-2 space-y-1 text-xs text-emerald-700 dark:text-emerald-400">
+                  <li>• Nouvelles séances ajoutées : <strong>{{ formatNumber(result.new_rows_count) }}</strong></li>
+                  <li>• Nouvelle date maximale : <strong>{{ formatDate(result.latest_date) }}</strong></li>
+                  <li>• Total des séances : <strong>{{ formatNumber(result.total_rows_count) }}</strong></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Error Alert -->
+        @if (error) {
+          <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+            <div class="flex items-start gap-3">
+              <svg class="h-5 w-5 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div class="text-xs">
+                <h5 class="font-semibold text-sm">Échec de la mise à jour</h5>
+                <p class="mt-1">{{ error }}</p>
+              </div>
+            </div>
+          </div>
+        }
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+        <button
+          type="button"
+          (click)="closeModal()"
+          [disabled]="updating"
+          class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-800 dark:text-gray-300"
+        >
+          {{ result ? 'Fermer' : 'Annuler' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="runUpdate()"
+          [disabled]="updating || (updateMode === 'file' && !selectedFile)"
+          class="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-600 disabled:opacity-50"
+        >
+          @if (updating) {
+            <div class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+            Traitement en cours...
+          } @else {
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Lancer la synchronisation
+          }
+        </button>
+      </div>
+
+    </div>
+  </div>
+}

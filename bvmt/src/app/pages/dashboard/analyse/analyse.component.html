@@ -1,0 +1,538 @@
+<app-page-breadcrumb pageTitle="Analyse Technique & Sentiment IA" />
+
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+      Analyse Technique & Sentiment IA
+    </h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      Tableau de bord technique unifié (Prix & Prévisions, RSI, MACD, Volume) et moteur prédictif de sentiment NLP.
+    </p>
+  </div>
+
+  <!-- Stock Dropdown Selector -->
+  <div class="relative min-w-[280px]">
+    <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      Sélectionner une Valeur
+    </label>
+
+    <button
+      type="button"
+      (click)="toggleStockDropdown()"
+      class="flex h-11 w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3.5 text-left text-sm font-medium text-gray-800 shadow-sm transition hover:border-gray-300 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+    >
+      @if (selectedStock) {
+        <div class="flex items-center gap-2 truncate">
+          <span class="font-bold text-brand-500">{{ selectedStock.code }}</span>
+          <span class="text-gray-400">·</span>
+          <span class="truncate text-xs text-gray-600 dark:text-gray-300">{{ selectedStock.name }}</span>
+        </div>
+      } @else {
+        <span class="text-gray-400">Choisir une action...</span>
+      }
+      <svg class="h-4 w-4 shrink-0 text-gray-400 transition-transform" [class.rotate-180]="stockDropdownOpen" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+
+    <!-- Dropdown Menu -->
+    @if (stockDropdownOpen) {
+      <div class="absolute right-0 z-50 mt-1.5 w-full min-w-[320px] rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="mb-2 px-1">
+          <input
+            type="text"
+            [(ngModel)]="stockSearchQuery"
+            placeholder="Rechercher ticker, nom..."
+            class="h-9 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 outline-none focus:border-brand-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white"
+          />
+        </div>
+        <div class="max-h-60 overflow-y-auto space-y-0.5 pr-1">
+          @for (s of filteredStocks(); track s.code) {
+            <button
+              type="button"
+              (click)="selectStock(s)"
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-gray-100 dark:hover:bg-white/5"
+              [class.bg-brand-50]="selectedStock?.code === s.code"
+              [class.dark:bg-brand-950/40]="selectedStock?.code === s.code"
+            >
+              <div>
+                <span class="font-bold text-gray-900 dark:text-white">{{ s.code }}</span>
+                <span class="block text-[11px] text-gray-500 dark:text-gray-400">{{ s.name }}</span>
+              </div>
+              <span class="font-mono text-[10px] text-gray-400">{{ s.isin || s.code }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+@if (loading) {
+  <div class="flex items-center justify-center py-20 text-gray-500 dark:text-gray-400">
+    <div class="h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent mr-3"></div>
+    Chargement de l'analyse boursière...
+  </div>
+} @else if (error) {
+  <div class="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+    {{ error }}
+  </div>
+} @else {
+
+  <!-- 1. Key Statistics Cards (Selected / Latest Session) -->
+  @if (selectedSession) {
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 md:gap-4">
+      
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Séance</span>
+        <strong class="mt-1 block text-base font-bold text-gray-900 dark:text-white font-mono">
+          {{ formatDate(selectedSession.session_date) }}
+        </strong>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Clôture (Close)</span>
+        <strong class="mt-1 block text-base font-bold text-gray-900 dark:text-white">
+          {{ formatNumber(selectedSession.close_price) }} <span class="text-xs text-gray-400 font-normal">DT</span>
+        </strong>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Ouverture (Open)</span>
+        <strong class="mt-1 block text-base font-bold text-gray-900 dark:text-white">
+          {{ formatNumber(selectedSession.open_price) }} <span class="text-xs text-gray-400 font-normal">DT</span>
+        </strong>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Plus Haut / Bas</span>
+        <div class="mt-1 flex items-center gap-1.5 text-xs font-semibold">
+          <span class="text-emerald-500">{{ formatNumber(selectedSession.high_price, 2) }}</span>
+          <span class="text-gray-300 dark:text-gray-600">/</span>
+          <span class="text-rose-500">{{ formatNumber(selectedSession.low_price, 2) }}</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Volume</span>
+        <strong class="mt-1 block text-base font-bold text-gray-900 dark:text-white">
+          {{ formatNumber(selectedSession.volume, 0) }}
+        </strong>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">Variation Jour</span>
+        <strong class="mt-1 block text-base font-bold" [ngClass]="variationClass(selectedSession.variation)">
+          {{ formatVariation(selectedSession.variation) }}
+        </strong>
+      </div>
+
+    </div>
+  }
+
+  <!-- 2. Main Unified 4-in-1 Dashboard Chart (Prix + Prévision | RSI | MACD | Volume in the same card) -->
+  <div class="mb-6 grid grid-cols-12 gap-4 md:gap-6">
+    
+    <!-- Unified Technical Chart (Left 8 Cols) -->
+    <div class="col-span-12 xl:col-span-8">
+      <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 md:p-6">
+        
+        <!-- Header with 4 Tabs on Left + Period Selector on Right -->
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 pb-4 dark:border-gray-800">
+          
+          <!-- Unified Chart Tabs (Prix + Prévision | RSI | MACD | Volume) -->
+          <div class="flex items-center gap-1.5 bg-gray-100 p-1.5 rounded-2xl dark:bg-white/[0.04]">
+            <button
+              type="button"
+              (click)="setActiveChartTab('price')"
+              class="px-3.5 py-1.5 text-xs font-bold rounded-xl transition"
+              [class.bg-white]="activeChartTab === 'price'"
+              [class.text-brand-600]="activeChartTab === 'price'"
+              [class.shadow-md]="activeChartTab === 'price'"
+              [class.dark:bg-gray-800]="activeChartTab === 'price'"
+              [class.dark:text-brand-400]="activeChartTab === 'price'"
+              [class.text-gray-500]="activeChartTab !== 'price'"
+            >
+              Prix + Prévision
+            </button>
+
+            <button
+              type="button"
+              (click)="setActiveChartTab('rsi')"
+              class="px-3.5 py-1.5 text-xs font-bold rounded-xl transition"
+              [class.bg-white]="activeChartTab === 'rsi'"
+              [class.text-amber-500]="activeChartTab === 'rsi'"
+              [class.shadow-md]="activeChartTab === 'rsi'"
+              [class.dark:bg-gray-800]="activeChartTab === 'rsi'"
+              [class.dark:text-amber-400]="activeChartTab === 'rsi'"
+              [class.text-gray-500]="activeChartTab !== 'rsi'"
+            >
+              RSI
+            </button>
+
+            <button
+              type="button"
+              (click)="setActiveChartTab('macd')"
+              class="px-3.5 py-1.5 text-xs font-bold rounded-xl transition"
+              [class.bg-white]="activeChartTab === 'macd'"
+              [class.text-blue-600]="activeChartTab === 'macd'"
+              [class.shadow-md]="activeChartTab === 'macd'"
+              [class.dark:bg-gray-800]="activeChartTab === 'macd'"
+              [class.dark:text-blue-400]="activeChartTab === 'macd'"
+              [class.text-gray-500]="activeChartTab !== 'macd'"
+            >
+              MACD
+            </button>
+
+            <button
+              type="button"
+              (click)="setActiveChartTab('volume')"
+              class="px-3.5 py-1.5 text-xs font-bold rounded-xl transition"
+              [class.bg-white]="activeChartTab === 'volume'"
+              [class.text-emerald-600]="activeChartTab === 'volume'"
+              [class.shadow-md]="activeChartTab === 'volume'"
+              [class.dark:bg-gray-800]="activeChartTab === 'volume'"
+              [class.dark:text-emerald-400]="activeChartTab === 'volume'"
+              [class.text-gray-500]="activeChartTab !== 'volume'"
+            >
+              Volume
+            </button>
+          </div>
+
+          <!-- Period Selector (1m, 3m, 6m, 1y) -->
+          <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl dark:bg-white/5">
+            @for (p of periods; track p) {
+              <button
+                type="button"
+                (click)="setPeriod(p)"
+                class="px-2.5 py-1 text-xs font-bold rounded-lg uppercase transition"
+                [class.bg-white]="selectedPeriod === p"
+                [class.text-brand-600]="selectedPeriod === p"
+                [class.shadow-sm]="selectedPeriod === p"
+                [class.dark:bg-gray-800]="selectedPeriod === p"
+                [class.dark:text-brand-400]="selectedPeriod === p"
+                [class.text-gray-500]="selectedPeriod !== p"
+              >
+                {{ p }}
+              </button>
+            }
+          </div>
+
+        </div>
+
+        <!-- Main Chart Display depending on active tab -->
+        <div class="mt-5 min-h-[380px]">
+          
+          <!-- TAB 1: PRIX + PREVISION -->
+          @if (activeChartTab === 'price' && priceChartOptions) {
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Évolution du Cours de Clôture & Dynamique d'Ouverture
+                </span>
+                <span class="text-xs font-mono font-medium text-brand-600 dark:text-brand-400">
+                  {{ selectedStock?.code }} · {{ selectedStock?.name }}
+                </span>
+              </div>
+              <apx-chart
+                [series]="priceChartOptions.series"
+                [chart]="priceChartOptions.chart"
+                [colors]="priceChartOptions.colors"
+                [stroke]="priceChartOptions.stroke"
+                [fill]="priceChartOptions.fill"
+                [xaxis]="priceChartOptions.xaxis"
+                [yaxis]="priceChartOptions.yaxis"
+                [grid]="priceChartOptions.grid"
+                [tooltip]="priceChartOptions.tooltip"
+              ></apx-chart>
+            </div>
+          }
+
+          <!-- TAB 2: RSI (Relative Strength Index) -->
+          @if (activeChartTab === 'rsi' && rsiChartOptions) {
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Indicateur RSI (14 Jours) · Oscillateur de Moment
+                </span>
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300">
+                  RSI Actuel : {{ selectedSession?.rsi != null ? selectedSession?.rsi : '50.0' }}
+                </span>
+              </div>
+              <apx-chart
+                [series]="rsiChartOptions.series"
+                [chart]="rsiChartOptions.chart"
+                [colors]="rsiChartOptions.colors"
+                [stroke]="rsiChartOptions.stroke"
+                [annotations]="rsiChartOptions.annotations"
+                [xaxis]="rsiChartOptions.xaxis"
+                [yaxis]="rsiChartOptions.yaxis"
+                [grid]="rsiChartOptions.grid"
+                [tooltip]="rsiChartOptions.tooltip"
+              ></apx-chart>
+            </div>
+          }
+
+          <!-- TAB 3: MACD -->
+          @if (activeChartTab === 'macd' && macdChartOptions) {
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  MACD (12, 26, 9) · Convergence / Divergence des Moyennes Mobiles
+                </span>
+                <span class="text-xs font-mono text-gray-500 dark:text-gray-400">
+                  Histogramme : {{ selectedSession?.macd_histogram != null ? selectedSession?.macd_histogram : '0.00' }}
+                </span>
+              </div>
+              <apx-chart
+                [series]="macdChartOptions.series"
+                [chart]="macdChartOptions.chart"
+                [colors]="macdChartOptions.colors"
+                [stroke]="macdChartOptions.stroke"
+                [plotOptions]="macdChartOptions.plotOptions"
+                [xaxis]="macdChartOptions.xaxis"
+                [yaxis]="macdChartOptions.yaxis"
+                [grid]="macdChartOptions.grid"
+                [tooltip]="macdChartOptions.tooltip"
+              ></apx-chart>
+            </div>
+          }
+
+          <!-- TAB 4: VOLUME -->
+          @if (activeChartTab === 'volume' && volumeChartOptions) {
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Volumes Quotidiens des Échanges (DT)
+                </span>
+                <span class="text-xs font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                  Dernier Volume : {{ formatNumber(selectedSession?.volume, 0) }} DT
+                </span>
+              </div>
+              <apx-chart
+                [series]="volumeChartOptions.series"
+                [chart]="volumeChartOptions.chart"
+                [colors]="volumeChartOptions.colors"
+                [plotOptions]="volumeChartOptions.plotOptions"
+                [xaxis]="volumeChartOptions.xaxis"
+                [yaxis]="volumeChartOptions.yaxis"
+                [grid]="volumeChartOptions.grid"
+                [tooltip]="volumeChartOptions.tooltip"
+              ></apx-chart>
+            </div>
+          }
+
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Right Column: Specific News for this stock -->
+    <div class="col-span-12 xl:col-span-4">
+      <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 h-full flex flex-col">
+        
+        <div class="border-b border-gray-100 pb-3 dark:border-gray-800">
+          <h3 class="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <span>📰</span> Actualités Dédiées
+          </h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            Dernières publications pour <strong class="text-gray-800 dark:text-gray-200">{{ selectedStock?.code }}</strong>
+          </p>
+        </div>
+
+        <div class="mt-4 flex-1 space-y-3 overflow-y-auto max-h-[500px] pr-1">
+          @if (loadingNews) {
+            <div class="py-12 text-center text-xs text-gray-500">Chargement des actualités...</div>
+          } @else if (stockNews.length > 0) {
+            @for (item of stockNews; track item.id) {
+              <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/[0.02] transition hover:border-gray-300">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-mono text-gray-400">{{ formatDate(item.date) }}</span>
+                  <span
+                    class="rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                    [ngClass]="sentimentBadgeClass(item.sentiment_label)"
+                  >
+                    @if (item.sentiment_label === 'positive') { 🟢 Positif }
+                    @else if (item.sentiment_label === 'negative') { 🔴 Négatif }
+                    @else { 🟡 Neutre }
+                  </span>
+                </div>
+                <p class="mt-2 text-xs font-semibold text-gray-900 dark:text-gray-100 leading-snug">
+                  {{ item.contenu }}
+                </p>
+                <div class="mt-2 flex items-center justify-between text-[11px] text-gray-500 pt-1.5 border-t border-gray-100 dark:border-gray-800/60">
+                  <span>Impact : <strong class="text-gray-700 dark:text-gray-300">{{ item.impact || 'Modéré' }}</strong></span>
+                  <span class="font-mono text-gray-400">{{ item.confidence }}% conf.</span>
+                </div>
+              </div>
+            }
+          } @else {
+            <div class="py-16 text-center text-xs text-gray-400">
+              <p>Aucune actualité récente répertoriée pour ce titre.</p>
+              <p class="mt-2 text-[11px] text-gray-500">Utilisez le module IA ci-dessous pour tester une nouvelle dépêche.</p>
+            </div>
+          }
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 3. AI Sentiment Analysis & Recommendation Interactive Section -->
+  <div class="rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50/40 via-white to-white p-6 shadow-sm dark:border-brand-900/40 dark:from-brand-950/20 dark:via-gray-900 dark:to-gray-900">
+    
+    <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between border-b border-brand-100 pb-4 dark:border-gray-800">
+      <div>
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <span>🧠</span> Analyse Prédictive de Sentiment IA (Modèle LSTM)
+        </h3>
+        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+          Copiez-collez une dépêche financière ou un article de presse pour évaluer son impact et obtenir une recommandation d'action pour <strong class="text-brand-600 dark:text-brand-400">{{ selectedStock?.name }} ({{ selectedStock?.code }})</strong>.
+        </p>
+      </div>
+
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
+        <span class="h-2 w-2 rounded-full bg-brand-500 animate-pulse"></span>
+        Modèle NLP Actif
+      </span>
+    </div>
+
+    <div class="mt-5 grid grid-cols-12 gap-6">
+      
+      <!-- Input Area (Left) -->
+      <div class="col-span-12 lg:col-span-7 space-y-3">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          Texte de l'actualité financière / Communiqué de presse :
+        </label>
+        
+        <textarea
+          [(ngModel)]="newsInputText"
+          rows="4"
+          placeholder="Exemple : La banque annonce une hausse remarquable de 18% de son Produit Net Bancaire au premier semestre, soutenue par une hausse des dépôts et une distribution record de dividendes..."
+          class="w-full rounded-xl border border-gray-200 bg-white p-3.5 text-sm text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+        ></textarea>
+
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-gray-400">
+            <span>{{ newsInputText.length }} caractères</span>
+          </div>
+
+          <button
+            type="button"
+            (click)="onAnalyzeText()"
+            [disabled]="predicting || !newsInputText.trim()"
+            class="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-600 disabled:opacity-50 transition"
+          >
+            @if (predicting) {
+              <div class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+              Analyse en cours...
+            } @else {
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Analyser l'impact IA
+            }
+          </button>
+        </div>
+
+        @if (predictionError) {
+          <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+            {{ predictionError }}
+          </div>
+        }
+      </div>
+
+      <!-- Result Card (Right) -->
+      <div class="col-span-12 lg:col-span-5">
+        @if (predictionResult) {
+          <div class="h-full rounded-2xl border p-5 transition shadow-sm"
+            [class.border-emerald-200]="predictionResult.sentiment_label === 'positive'"
+            [class.bg-emerald-50/50]="predictionResult.sentiment_label === 'positive'"
+            [class.dark:border-emerald-900/60]="predictionResult.sentiment_label === 'positive'"
+            [class.dark:bg-emerald-950/20]="predictionResult.sentiment_label === 'positive'"
+            [class.border-rose-200]="predictionResult.sentiment_label === 'negative'"
+            [class.bg-rose-50/50]="predictionResult.sentiment_label === 'negative'"
+            [class.dark:border-rose-900/60]="predictionResult.sentiment_label === 'negative'"
+            [class.dark:bg-rose-950/20]="predictionResult.sentiment_label === 'negative'"
+            [class.border-amber-200]="predictionResult.sentiment_label === 'neutral'"
+            [class.bg-amber-50/50]="predictionResult.sentiment_label === 'neutral'"
+            [class.dark:border-amber-900/60]="predictionResult.sentiment_label === 'neutral'"
+            [class.dark:bg-amber-950/20]="predictionResult.sentiment_label === 'neutral'"
+          >
+            <!-- Badge, Score & Confidence -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span
+                class="rounded-full border px-3 py-1 text-xs font-bold"
+                [ngClass]="sentimentBadgeClass(predictionResult.sentiment_label)"
+              >
+                @if (predictionResult.sentiment_label === 'positive') { 🟢 Sentiment Positif }
+                @else if (predictionResult.sentiment_label === 'negative') { 🔴 Sentiment Négatif }
+                @else { 🟡 Sentiment Neutre }
+              </span>
+
+              <div class="flex items-center gap-2">
+                <span class="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-mono font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">
+                  Score : {{ predictionResult.sentiment_score }}
+                </span>
+                <span class="text-xs font-mono font-bold text-gray-700 dark:text-gray-300">
+                  {{ predictionResult.confidence }}% Confiance
+                </span>
+              </div>
+            </div>
+
+            <!-- Impact & Strategic Action -->
+            <div class="mt-4 space-y-2">
+              <div>
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500">Impact Prévisionnel :</span>
+                <p class="text-sm font-bold text-gray-900 dark:text-white">{{ predictionResult.impact }}</p>
+              </div>
+
+              <div>
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500">Action Stratégique :</span>
+                <p class="text-sm font-bold text-brand-600 dark:text-brand-400">{{ predictionResult.action }}</p>
+              </div>
+            </div>
+
+            <!-- Recommendation Details -->
+            <div class="mt-4 rounded-xl bg-white p-3.5 border border-gray-100 dark:bg-gray-800/80 dark:border-gray-700/60">
+              <span class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Recommandation du Modèle :</span>
+              <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                {{ predictionResult.recommendation }}
+              </p>
+            </div>
+
+            <!-- Key Drivers Tags -->
+            @if (predictionResult.key_drivers && predictionResult.key_drivers.length > 0) {
+              <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] text-gray-400">Mots-clés détectés :</span>
+                @for (tag of predictionResult.key_drivers; track tag) {
+                  <span class="rounded-md bg-gray-200/70 px-2 py-0.5 text-[10px] font-medium text-gray-700 dark:bg-white/10 dark:text-gray-300">
+                    {{ tag }}
+                  </span>
+                }
+              </div>
+            }
+
+          </div>
+        } @else {
+          <!-- Empty State Placeholder -->
+          <div class="h-full rounded-2xl border border-dashed border-gray-200 p-8 text-center dark:border-gray-700/60 flex flex-col items-center justify-center">
+            <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500 dark:bg-brand-950/40 dark:text-brand-400 mb-3">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+            </div>
+            <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200">Prêt pour l'analyse</h4>
+            <p class="mt-1 text-xs text-gray-400 max-w-[240px]">
+              Saisissez ou collez un texte d'actualité pour générer l'analyse de sentiment et la recommandation d'impact.
+            </p>
+          </div>
+        }
+      </div>
+
+    </div>
+
+  </div>
+
+}
