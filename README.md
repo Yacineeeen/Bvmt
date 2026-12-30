@@ -14,15 +14,19 @@ AI platform for the Tunis Stock Exchange (BVMT): per-company LSTM price forecast
 
 ## 🎬 Demo
 
-> 📸 Screenshots and a demo video are on the way.
+<img src="docs/screenshots/market-overview.jpg" width="100%" alt="Market overview">
 
-<!-- ✏️ TO ADD from "Projects Github": 2–3 screenshots (docs/screenshots/), demo video or live link -->
+| LSTM forecast with uncertainty bands | Model metrics |
+|---|---|
+| <img src="docs/screenshots/forecast-lstm.jpg" alt="LSTM forecast with uncertainty bands"> | <img src="docs/screenshots/forecast-metrics.jpg" alt="Model metrics"> |
+| **Technical indicators and sentiment** | **News sentiment** |
+| <img src="docs/screenshots/technical-sentiment.jpg" alt="Technical indicators and sentiment"> | <img src="docs/screenshots/news-sentiment.jpg" alt="News sentiment"> |
 
 Built during my Data Science internship at **NaSoft** (Jul – Aug 2026).
 
 ## What it does
 
-- **Price forecasting** — one LSTM model per listed company (40 companies), forecasting up to 21 trading days ahead. The API serves the median forecast with P10 / P25 / P75 / P90 bands.
+- **Price forecasting** — one LSTM model per listed company (39 companies), forecasting up to 21 trading days ahead. The API serves the median forecast with P10 / P25 / P75 / P90 bands.
 - **News sentiment** — French financial news is embedded with **CamemBERT** and scored by an LSTM into negative / neutral / positive, then linked to the stock it mentions.
 - **Market dashboard** — sectors, stocks, trading sessions, market overview, forecasts and sentiment in one Angular app, with sign-in.
 - **Data refresh** — a Python pipeline pulls BVMT price history and corporate actions, rebuilds the features and syncs the database.
@@ -55,7 +59,15 @@ Each company model uses a 60-day input window and a two-layer LSTM (64 → 32 un
 - walk-forward results for each horizon from day 1 to day 21
 - the same metrics for a **naive baseline** (tomorrow's price = today's), plus an overfitting check (train vs. test R²)
 
-> ✏️ **To fill in:** a short results summary (for example, a table for 3–5 companies) and what you learned from the comparison with the naive baseline.
+Summary over the 39 companies:
+
+| Horizon | LSTM MAE ÷ naive MAE (median) | Mean directional accuracy | Companies above 50% directional accuracy |
+|---|---|---|---|
+| 1 day | 1.08 | 48.1% | 15 |
+| 5 days | 1.21 | 47.7% | 11 |
+| 21 days | 1.71 | 41.1% | 8 |
+
+**What this shows:** R² is high, but prices barely move from one day to the next, so R² alone is misleading. On MAE, the naive baseline is still ahead for almost every company, and its lead grows with the horizon. The forecasts are best read as an uncertainty range, not as a trading signal. The overfitting check passes for 34 of the 39 models.
 
 ## API endpoints
 
@@ -87,7 +99,7 @@ npm install
 npm start        # http://localhost:4200
 ```
 
-> ✏️ **To fill in:** the training / forecasting notebook (it isn't in this repo yet), the forecast CSV files the `/forecast` route reads, and 2–3 screenshots of the dashboard.
+> **Not in this repository:** the training notebook and the forecast CSV files read by the `/forecast` route.
 
 ## Repository layout
 
